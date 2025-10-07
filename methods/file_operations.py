@@ -27,6 +27,13 @@ class FileOperations:
             FileOperations.load_image_files(app_instance)
     
     @staticmethod
+    def select_output_folder(app_instance):
+        """Open dialog to select output folder for processed images"""
+        folder_path = filedialog.askdirectory(title="Select Output Folder")
+        if folder_path:
+            app_instance.output_folder_path.set(folder_path)
+    
+    @staticmethod
     def load_image_files(app_instance):
         """Load and display image files from selected folder"""
         if not app_instance.image_folder_path.get():
@@ -109,7 +116,7 @@ class FileOperations:
             tk.Label(sheet_selection_window, text="Select which sheet to use for image names:", 
                     font=("Arial", 12)).pack(pady=10)
             
-            tk.Label(sheet_selection_window, text="Names will be read from Column B, starting at Row 15", 
+            tk.Label(sheet_selection_window, text="Names will be read from Column B and new names from Column C, starting at Row 15", 
                     font=("Arial", 10), fg="gray").pack(pady=5)
             
             # Create listbox for sheet selection
@@ -168,7 +175,7 @@ class FileOperations:
     
     @staticmethod
     def load_excel_names(app_instance):
-        """Load names from Excel file starting from row 15, column 2"""
+        """Load names from Excel file starting from row 15, column 2 (original names) and column 3 (new names)"""
         if not app_instance.excel_file_path.get():
             return
         
@@ -219,36 +226,63 @@ class FileOperations:
             print(f"Data from row 15 onwards shape: {df.shape}")
             print(f"First few rows from row 15:\n{df.head()}")
             
-            # Check if Excel file has at least 2 columns
-            if len(df.columns) < 2:
-                messagebox.showerror("Error", f"Excel file must have at least 2 columns after row 15. Found {len(df.columns)} columns.\nFull file has {len(df_full.columns)} columns and {len(df_full)} rows.\nData from row 15 onwards has {len(df.columns)} columns and {len(df)} rows.\nNames should be in the second column starting from row 15.")
-                return
+            # Check if Excel file has at least 3 columns for both original and new names
+            if len(df.columns) < 3:
+                messagebox.showwarning("Warning", f"Excel file has only {len(df.columns)} columns. Column C (new names) not found. Will only load original names from column B.")
+                has_new_names = False
+            else:
+                has_new_names = True
             
             # Check if we have data in the second column
             if 1 >= len(df.columns):
                 messagebox.showerror("Error", "No second column found in the data starting from row 15.")
                 return
             
-            # Use second column (index 1) for names, skip any NaN values
+            # Use second column (index 1) for original names, skip any NaN values
             second_column = df.iloc[:, 1].dropna()
             print(f"Second column data: {second_column.head(10).tolist()}")
             
             # Convert to string and filter out any empty strings
             app_instance.excel_names = [str(name).strip() for name in second_column if str(name).strip() and str(name).strip().lower() != 'nan']
             
-            print(f"Extracted names: {app_instance.excel_names[:10]}...")  # Show first 10 names
+            # Load new names from third column if available
+            if has_new_names:
+                third_column = df.iloc[:, 2].dropna()
+                print(f"Third column data: {third_column.head(10).tolist()}")
+                app_instance.excel_new_names = [str(name).strip() for name in third_column if str(name).strip() and str(name).strip().lower() != 'nan']
+                
+                # Ensure both lists have the same length by padding with None if needed
+                max_length = max(len(app_instance.excel_names), len(app_instance.excel_new_names))
+                app_instance.excel_names.extend([None] * (max_length - len(app_instance.excel_names)))
+                app_instance.excel_new_names.extend([None] * (max_length - len(app_instance.excel_new_names)))
+            else:
+                # If no third column, set new names to None
+                app_instance.excel_new_names = [None] * len(app_instance.excel_names)
+            
+            print(f"Extracted original names: {app_instance.excel_names[:10]}...")  # Show first 10 names
+            if has_new_names:
+                print(f"Extracted new names: {app_instance.excel_new_names[:10]}...")  # Show first 10 new names
             
             # If we got no valid names, show error
             if not app_instance.excel_names:
                 messagebox.showerror("Error", f"No valid names found in the second column starting from row 15 of the Excel file.\nSecond column contains: {second_column.tolist()[:10]}")
                 return
             
-            # Update listbox
+            # Update listbox - show both original and new names if available
             app_instance.excel_listbox.delete(0, tk.END)
-            for name in app_instance.excel_names:
-                app_instance.excel_listbox.insert(tk.END, name)
+            for i, name in enumerate(app_instance.excel_names):
+                if name:  # Only show non-None names
+                    if has_new_names and i < len(app_instance.excel_new_names) and app_instance.excel_new_names[i]:
+                        display_text = f"{name} → {app_instance.excel_new_names[i]}"
+                    else:
+                        display_text = name
+                    app_instance.excel_listbox.insert(tk.END, display_text)
             
-            messagebox.showinfo("Success", f"Loaded {len(app_instance.excel_names)} names from sheet '{selected_sheet}' (column B, starting from row 15)")
+            success_msg = f"Loaded {len([n for n in app_instance.excel_names if n])} names from sheet '{selected_sheet}' (column B, starting from row 15)"
+            if has_new_names:
+                new_names_count = len([n for n in app_instance.excel_new_names if n])
+                success_msg += f" and {new_names_count} new names from column C"
+            messagebox.showinfo("Success", success_msg)
             
         except Exception as e:
             print(f"Error loading Excel file: {str(e)}")

@@ -15,17 +15,25 @@ This folder contains the modular components of the Image Rename Tool, organized 
 - `get_image_extensions()` - Returns supported image file extensions
 
 ### `matching.py`
-**Purpose**: String matching algorithms for pairing images with Excel names
+**Purpose**: Word-based string matching algorithms for pairing images with Excel names
 **Key Functions**:
-- `find_matches()` - Main matching function using fuzzy logic
+- `find_matches()` - Main matching function using word-based algorithm with perfect match priority
+- `split_name_into_words()` - Intelligently split names into words by various separators
+- `calculate_word_based_score()` - Score matches based on word-level comparison
+- `find_best_match_word_based()` - Find best match prioritizing perfect word matches
 - `get_custom_match()` - Custom matching with specific parameters
 - `get_all_matches()` - Get multiple potential matches for review
 
-**Matching Algorithm**: Uses fuzzywuzzy library with ratio scoring to handle:
-- Typos and spelling variations
-- Different spacing and punctuation
-- Partial name matches
-- Case insensitive comparisons
+**Word-Based Algorithm**: Splits names into words and prioritizes:
+1. **Perfect word matches** (highest priority) - exact word matches
+2. **Partial word matches** (medium priority) - one word contained in another  
+3. **Fuzzy word similarity** (lower priority) - similar but not exact words
+
+**Special Features**:
+- Handles special characters like parentheses: `"Name (Nickname)"` → `["name", "nickname"]`
+- Case insensitive matching
+- Prioritizes quality over quantity of matches
+- Detailed console logging for debugging
 
 ### `ui_helpers.py`
 **Purpose**: User interface updates and display management

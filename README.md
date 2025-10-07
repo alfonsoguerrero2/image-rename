@@ -53,13 +53,35 @@ python main.py
 
 ## How the Matching Works
 
-The application uses fuzzy string matching to compare image filenames (without extensions) with names from your Excel file. It:
+The application uses an advanced **word-based matching algorithm** to compare image filenames with names from your Excel file. This algorithm is designed to handle real-world naming variations intelligently.
 
-1. Removes file extensions from image names
-2. Compares each image name with all Excel names
-3. Finds the best match for each image
-4. Only shows matches above your specified confidence threshold
-5. Uses algorithms that handle typos, different spacing, and minor variations
+### **Algorithm Priority System:**
+
+1. **Perfect Word Matches** (Highest Priority): Exact word matches get the highest scores (90%+)
+2. **Partial Word Matches** (Medium Priority): One word contained in another (e.g., "inox" in "Inoxtag")
+3. **Fuzzy Word Similarity** (Lower Priority): Similar but not exact words
+
+### **Word Splitting:**
+Names are split into individual words using spaces, underscores, hyphens, dots, and parentheses:
+- `"john_doe_photo.jpg"` → `["john", "doe", "photo"]`
+- `"Inès Benazzouz (Inoxtag)"` → `["inès", "benazzouz", "inoxtag"]`
+
+### **Matching Examples:**
+
+| Image Filename | Excel Name | Match Type | Score | Explanation |
+|---|---|---|---|---|
+| `inox.jpg` | `Inès Benazzouz (Inoxtag)` | Perfect word match | 95% | "inox" matches part of "inoxtag" |
+| `john_doe_photo.jpg` | `John Doe` | Perfect word matches | 100% | "john" and "doe" match exactly |
+| `jane-smith-pic.png` | `Jane Smith` | Perfect word matches | 100% | "jane" and "smith" match exactly |
+| `bob_johnson.jpg` | `Robert Johnson` | Partial + Perfect | 90% | "johnson" perfect, "bob" partial match with "robert" |
+| `j_doe_headshot.jpg` | `John Doe` | Partial matches | 75% | "j" partial match with "john", "doe" perfect |
+
+### **Scoring Logic:**
+- **Perfect matches**: Each perfect word match adds significant score (90% base + 5% per match)
+- **Quality over quantity**: One perfect match beats many partial matches
+- **Word independence**: Doesn't penalize for different word counts
+- **Case insensitive**: "JOHN" matches "john"
+- **Special character handling**: Removes parentheses, brackets while preserving content
 
 ## Example
 
